@@ -1,0 +1,17 @@
+---
+description: Persist SynaMCPs logic/UI session memory to syna-brain MCP
+alwaysApply: true
+---
+
+# Syna-brain second memory
+
+When a session finishes meaningful **SynaMCPs server logic** or **visual/UI**
+changes, or when the user asks to remember / save chat context, apply
+`.cursor/skills/save-syna-brain-memory/SKILL.md` and write a summary to the
+**user-syna-brain** MCP (`knowledge_save`) as second brain memory.
+
+Also save when wrapping up a design that future sessions should not re-derive
+(securebus, data objects, auth, admin UI, MCP tools).
+
+Do not store secrets (tokens, private keys, env values). Prefer searchable
+titles and durable facts over full raw transcripts.

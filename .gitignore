@@ -37,3 +37,4 @@ examples/securebus/**/__pycache__/
 # Editor/IDE
 # .idea/
 # .vscode/
+#.cursor/
