@@ -168,6 +168,7 @@ const (
 	ObjectKindSchedule  ObjectKind = "schedule"
 	ObjectKindLog       ObjectKind = "log"
 	ObjectKindGit       ObjectKind = "git"
+	ObjectKindS3        ObjectKind = "s3"
 
 	RoleMCPServerOwner MCPServerRole = "mcp_server_owner"
 	RoleMCPServerAdmin MCPServerRole = "mcp_server_admin"

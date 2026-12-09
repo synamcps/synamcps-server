@@ -30,6 +30,7 @@ type RouterDeps struct {
 	PublicBaseURL         string
 	DataObjects           *DataObjectHandler
 	AgentKeys             *AgentKeysHandler
+	S3Credentials         *S3CredentialsHandler
 }
 
 func NewRouter(deps RouterDeps) http.Handler {
@@ -66,6 +67,9 @@ func NewRouter(deps RouterDeps) http.Handler {
 	}
 	if deps.AgentKeys != nil {
 		deps.AgentKeys.Register(mux, guard)
+	}
+	if deps.S3Credentials != nil {
+		deps.S3Credentials.Register(mux, guard)
 	}
 
 	return mux

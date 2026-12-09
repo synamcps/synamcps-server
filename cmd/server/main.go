@@ -35,6 +35,8 @@ import (
 	"github.com/synamcps/synamcps-server/internal/observability"
 	"github.com/synamcps/synamcps-server/internal/policy"
 	"github.com/synamcps/synamcps-server/internal/queue"
+	"github.com/synamcps/synamcps-server/internal/s3api"
+	"github.com/synamcps/synamcps-server/internal/s3store"
 	"github.com/synamcps/synamcps-server/internal/schedule"
 	"github.com/synamcps/synamcps-server/internal/secrets"
 	"github.com/synamcps/synamcps-server/internal/securebus"
@@ -98,6 +100,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("init access store: %v", err)
 	}
+	accessStore.SetS3Naming(cfg.Server.Name, cfg.S3.KeyPrefix)
 
 	var mcpStore *mcpproxy.Store
 	var mcpManager *mcpproxy.Manager
@@ -216,10 +219,31 @@ func main() {
 	scheduleSvc := schedule.NewService()
 	tableSvc := sqltables.NewService()
 	gitSvc := gitstore.NewService(blobStore)
+	s3BucketSvc := s3store.NewService(blobStore)
+	var s3CredCipher *secrets.Cipher
+	if key := cfg.S3APICredentialsKey(); key != "" {
+		s3CredCipher, err = secrets.NewCipher(key)
+		if err != nil {
+			log.Printf("s3 api credentials cipher disabled: %v", err)
+		}
+	} else if key := cfg.MCPProxySecretsKey(); key != "" {
+		// Fall back to MCP proxy key for local/dev so S3 API keys can be issued without extra config.
+		s3CredCipher, err = secrets.NewCipher(key)
+		if err != nil {
+			log.Printf("s3 api credentials cipher disabled: %v", err)
+		}
+	}
+	s3CredStore := s3api.NewCredStore(pgPool, s3CredCipher)
+	s3APIHandler := &s3api.Handler{
+		Access: accessService, Opener: opener, Store: s3BucketSvc, Creds: s3CredStore,
+		Region: cfg.S3.APIRegion, MaxBytes: cfg.Limits.MaxUploadBytes,
+	}
+	s3CredHandler := &httpapi.S3CredentialsHandler{Creds: s3CredStore}
 	dataHandler := &httpapi.DataObjectHandler{
 		Access: accessService, Opener: opener,
 		Variable: variableSvc, Counter: counterSvc, Log: logSvc,
 		Queue: queueSvc, Bus: busSvc, SecureBus: secureBusSvc, Schedule: scheduleSvc, Table: tableSvc, Git: gitSvc,
+		S3: s3BucketSvc,
 	}
 	agentKeysHandler := &httpapi.AgentKeysHandler{Store: agentKeyStore}
 	go schedule.NewWorker(pgPool, scheduleSvc, logger).Run(ctx)
@@ -243,10 +267,12 @@ func main() {
 		PublicBaseURL:         cfg.OAuthAS.PublicBaseURL,
 		DataObjects:           dataHandler,
 		AgentKeys:             agentKeysHandler,
+		S3Credentials:         s3CredHandler,
 	})
 	rootMux.Handle("/api/", apiRouter)
 	authResolver := httpapi.NewAuthResolver(gateway, sessions)
 	dataHandler.RegisterGit(rootMux, authResolver.Middleware)
+	s3APIHandler.Register(rootMux)
 	rootMux.HandleFunc("/.well-known/synamcps-keys", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(policySigner.JWKS())
@@ -296,6 +322,7 @@ func main() {
 	mcpServer.AttachDataServices(mcp.DataServices{
 		Opener: opener, Variable: variableSvc, Counter: counterSvc, Log: logSvc,
 		Queue: queueSvc, Bus: busSvc, SecureBus: secureBusSvc, Schedule: scheduleSvc, Table: tableSvc, Git: gitSvc,
+		S3: s3BucketSvc,
 	})
 	if cfg.Transport.StreamableHTTP {
 		streamablehttp.NewHandler(mcpServer, gateway, sessions).Register(rootMux)

@@ -146,6 +146,7 @@ pre{background:#020617;padding:12px;border-radius:8px;overflow:auto}
     <option value="schedule">schedule</option>
     <option value="log">log</option>
     <option value="git">git</option>
+    <option value="s3">s3</option>
     <option value="storage">storage</option>
   </select>
 </label>
@@ -191,6 +192,22 @@ pre{background:#020617;padding:12px;border-radius:8px;overflow:auto}
 <input id="verifyMessageId" placeholder="messageId" size="8"/>
 <button onclick="verifySecurebusMessage()">Verify</button>
 <pre id="securebusAttestOut"></pre>
+</div>
+<div class="card" id="s3Panel" style="display:none">
+<b>S3 virtual bucket</b>
+<p>Path-style endpoint: <code id="s3EndpointHint"></code> — region <code id="s3RegionHint">us-east-1</code>. Bucket name is the object slug.</p>
+<button onclick="createS3Credential()">Create S3 access key</button>
+<button onclick="loadS3Credentials()">Refresh keys</button>
+<pre id="s3CredsOut"></pre>
+<input id="s3ListPrefix" placeholder="prefix"/>
+<button onclick="listS3Objects()">List objects</button>
+<pre id="s3ListOut"></pre>
+<input type="file" id="s3UploadFile"/>
+<input id="s3UploadKey" placeholder="object key (e.g. docs/a.pdf)"/>
+<button onclick="uploadS3Object()">Upload</button>
+<input id="s3DeleteKey" placeholder="key to delete"/>
+<button onclick="deleteS3Object()">Delete</button>
+<pre id="s3ActionOut"></pre>
 </div>
 <div id="objectsOut"></div>
 </section>

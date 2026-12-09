@@ -107,7 +107,9 @@ func (c Config) MCPProxySecretsKey() string {
 type ServerConfig struct {
 	ListenAddr    string `yaml:"listen_addr"`
 	PublicBaseURL string `yaml:"public_base_url"`
-	DevMode       bool   `yaml:"dev_mode"`
+	// Name identifies this SynaMCPs instance in S3 object prefixes (env SYNA_SERVER_NAME).
+	Name    string `yaml:"name"`
+	DevMode bool   `yaml:"dev_mode"`
 }
 
 type TransportConfig struct {
@@ -169,11 +171,19 @@ type S3Config struct {
 	Bucket          string `yaml:"bucket"`
 	// KeyPrefix is prepended to every object key (e.g. "myserver/" when many
 	// tenants share one bucket). Trailing slash is normalized at use sites.
-	KeyPrefix       string `yaml:"key_prefix"`
-	LargeDocBytes   int64  `yaml:"large_document_threshold_bytes"`
-	AccessKeyEnvRef string `yaml:"access_key_env_ref"`
-	SecretKeyEnvRef string `yaml:"secret_key_env_ref"`
-	UseSSL          bool   `yaml:"use_ssl"`
+	KeyPrefix string `yaml:"key_prefix"`
+	// APIRegion is the SigV4 region advertised by the path-style S3 API (default us-east-1).
+	APIRegion string `yaml:"api_region"`
+	// CredentialsKeyEnvRef encrypts S3 API secret access keys at rest (32-byte key).
+	CredentialsKeyEnvRef string `yaml:"credentials_key_env_ref"`
+	LargeDocBytes        int64  `yaml:"large_document_threshold_bytes"`
+	AccessKeyEnvRef      string `yaml:"access_key_env_ref"`
+	SecretKeyEnvRef      string `yaml:"secret_key_env_ref"`
+	UseSSL               bool   `yaml:"use_ssl"`
+}
+
+func (c Config) S3APICredentialsKey() string {
+	return resolveSecret(c.S3.CredentialsKeyEnvRef)
 }
 
 type ModelConfig struct {
@@ -328,6 +338,15 @@ func applyEnvOverrides(cfg *Config) {
 	if v := strings.TrimSpace(os.Getenv("S3_SECRET_KEY")); v != "" {
 		cfg.S3.SecretKeyEnvRef = "env:S3_SECRET_KEY"
 	}
+	if v := strings.TrimSpace(os.Getenv("S3_API_REGION")); v != "" {
+		cfg.S3.APIRegion = v
+	}
+	if v := strings.TrimSpace(os.Getenv("S3_API_CREDENTIALS_KEY")); v != "" {
+		cfg.S3.CredentialsKeyEnvRef = "env:S3_API_CREDENTIALS_KEY"
+	}
+	if v := strings.TrimSpace(os.Getenv("SYNA_SERVER_NAME")); v != "" {
+		cfg.Server.Name = v
+	}
 
 	applyModelEnvOverrides(&cfg.Embedding, "SYNAMCP_EMBEDDING")
 	applyModelEnvOverrides(&cfg.Summarization, "SYNAMCP_SUMMARIZATION")
@@ -452,6 +471,9 @@ func (c *Config) Validate() error {
 	}
 	if c.Redis.KeyPrefix == "" {
 		c.Redis.KeyPrefix = "syna"
+	}
+	if c.S3.APIRegion == "" {
+		c.S3.APIRegion = "us-east-1"
 	}
 	if c.Web.Admin.Username == "" {
 		c.Web.Admin.Username = "admin"

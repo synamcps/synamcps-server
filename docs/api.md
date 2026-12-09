@@ -22,6 +22,7 @@ Invoke methods via `POST /api/{kind}/{objectId}/{method}` (same names as MCP `{k
 | schedule | set, get, list; wait on `GET /api/schedule/{id}/wait` |
 | log | add, tail (`config.rotate_after` editable via `PATCH /api/objects/{id}`) |
 | git | init, clone, add, commit, status, log, diff, branch, checkout, fetch, pull, push, tag, show, remote; smart HTTP at `/git/{objectId}/` |
+| s3 | list, stat, put, get, delete (JSON/MCP); path-style S3 API at `/s3/{slug}/…` with AWS SigV4 |
 
 Catalog and ACL:
 
@@ -40,6 +41,24 @@ Agent keys (client custody):
 - Public JWKS for policy signatures: `GET /.well-known/synamcps-keys`
 
 Optional backends: queue `backend=rabbitmq` (`queue.rabbitmq.url`), bus `backend=kafka` (`bus.kafka.brokers`). Compose profiles `rabbitmq` and `kafka`.
+
+### S3 virtual buckets
+
+Create a data object with `kind: s3` (slug becomes the client-visible bucket name). Objects are stored in the configured external S3 bucket under `{server.name}/{slug}/…` (see `s3.key_prefix` / `SYNA_SERVER_NAME`).
+
+Path-style S3 endpoint (aws cli / boto3 / MinIO clients):
+
+- Base URL: `{public_base_url}/s3`
+- Auth: AWS Signature Version 4 with keys from `POST /api/s3-credentials` (secret shown once)
+- Region: `s3.api_region` (default `us-east-1`)
+- Create/DeleteBucket via S3 API are denied; manage buckets as SynaMCPs data objects
+
+```bash
+aws s3 ls s3://my-bucket --endpoint-url "$PUBLIC_BASE_URL/s3" --region us-east-1
+aws s3 cp ./file.pdf s3://my-bucket/docs/file.pdf --endpoint-url "$PUBLIC_BASE_URL/s3" --region us-east-1
+```
+
+JSON helpers for MCP/admin: `POST /api/s3/{objectId}/{list|stat|put|get|delete}`.
 
 ## Knowledge Endpoints
 

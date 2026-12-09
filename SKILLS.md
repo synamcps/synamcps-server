@@ -198,6 +198,7 @@ Examples:
 - `scripts/examples/bulk-grant-acl.sh`: grant one ACL role to many subject keys.
 - `scripts/examples/export-usage-metrics.sh`: export usage summary/series JSON.
 - `examples/securebus/`: LangChain Chat / Attester / Executor demo on a signed securebus topic (see that README; not part of `examples-smoke`).
+- S3 virtual buckets: create `kind=s3` data object; issue keys with `POST /api/s3-credentials`; use path-style endpoint `{PUBLIC_BASE_URL}/s3` with AWS SigV4 (see `docs/api.md`).
 
 Automation conventions:
 

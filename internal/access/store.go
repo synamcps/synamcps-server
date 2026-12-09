@@ -36,6 +36,17 @@ type Store struct {
 	audit             []models.AuditEvent
 	pool              *pgxpool.Pool
 	useDB             bool
+	serverName        string
+	s3KeyPrefix       string
+}
+
+// SetS3Naming configures virtual-bucket object prefixes ({server}/{slug}/).
+func (s *Store) SetS3Naming(serverName, keyPrefix string) {
+	if s == nil {
+		return
+	}
+	s.serverName = strings.TrimSpace(serverName)
+	s.s3KeyPrefix = strings.TrimSpace(keyPrefix)
 }
 
 func NewStore(ctx context.Context, dsn string) (*Store, error) {

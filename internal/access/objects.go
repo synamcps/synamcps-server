@@ -25,6 +25,9 @@ func (s *Store) CreateObject(ctx context.Context, obj models.DataObject, actor s
 	if obj.Slug == "" {
 		obj.Slug = obj.ID
 	}
+	if obj.Kind == models.ObjectKindS3 {
+		obj.Slug = SanitizeS3Slug(obj.Slug)
+	}
 	if obj.Name == "" {
 		obj.Name = obj.Slug
 	}
@@ -44,7 +47,11 @@ func (s *Store) CreateObject(ctx context.Context, obj models.DataObject, actor s
 		obj.Config = map[string]any{}
 	}
 	if obj.S3Prefix == "" {
-		obj.S3Prefix = "objects/" + obj.ID + "/"
+		if obj.Kind == models.ObjectKindS3 {
+			obj.S3Prefix = s3ObjectPrefix(s.serverName, s.s3KeyPrefix, obj.Slug)
+		} else {
+			obj.S3Prefix = "objects/" + obj.ID + "/"
+		}
 	}
 	obj.CreatedAt = now
 	obj.UpdatedAt = now
@@ -254,6 +261,33 @@ func objectFromStorage(st models.Storage) models.DataObject {
 		Status: st.Status, Backend: "postgres", Config: map[string]any{}, S3Bucket: st.S3Bucket, S3Prefix: st.S3Prefix,
 		CreatedAt: st.CreatedAt, UpdatedAt: st.UpdatedAt, ArchivedAt: st.ArchivedAt,
 	}
+}
+
+func (s *Store) GetObjectBySlug(ctx context.Context, kind models.ObjectKind, slug string) (models.DataObject, bool, error) {
+	slug = strings.TrimSpace(slug)
+	if kind == models.ObjectKindS3 {
+		slug = SanitizeS3Slug(slug)
+	}
+	if !s.useDB {
+		s.mu.RLock()
+		defer s.mu.RUnlock()
+		for _, obj := range s.objects {
+			if obj.Kind == kind && obj.Slug == slug {
+				return obj, true, nil
+			}
+		}
+		return models.DataObject{}, false, nil
+	}
+	row := s.pool.QueryRow(ctx, `SELECT id, kind, slug, name, owner_subject_key, visibility, default_access, status, backend, config_json::text, COALESCE(s3_bucket,''), s3_prefix, created_at, updated_at, archived_at
+FROM data_objects WHERE kind=$1 AND slug=$2 AND archived_at IS NULL LIMIT 1`, string(kind), slug)
+	obj, err := scanObject(row)
+	if err == pgx.ErrNoRows {
+		return models.DataObject{}, false, nil
+	}
+	if err != nil {
+		return models.DataObject{}, false, err
+	}
+	return obj, true, nil
 }
 
 type objectScanner interface {
@@ -660,6 +694,11 @@ func (s *Store) DataPlaneRoleName(p models.Principal, token *models.AccessToken)
 
 func (s *Service) GetObject(ctx context.Context, id string) (models.DataObject, bool, error) {
 	return s.store.GetObject(ctx, id)
+}
+
+// GetObjectBySlug returns a data object of the given kind by slug (S3 virtual bucket name).
+func (s *Service) GetObjectBySlug(ctx context.Context, kind models.ObjectKind, slug string) (models.DataObject, bool, error) {
+	return s.store.GetObjectBySlug(ctx, kind, slug)
 }
 
 func (s *Service) UpdateObjectConfig(ctx context.Context, objectID string, config map[string]any) (models.DataObject, error) {

@@ -14,6 +14,7 @@ import (
 	"github.com/synamcps/synamcps-server/internal/models"
 	"github.com/synamcps/synamcps-server/internal/policy"
 	"github.com/synamcps/synamcps-server/internal/queue"
+	"github.com/synamcps/synamcps-server/internal/s3store"
 	"github.com/synamcps/synamcps-server/internal/schedule"
 	"github.com/synamcps/synamcps-server/internal/securebus"
 	"github.com/synamcps/synamcps-server/internal/sqltables"
@@ -32,6 +33,7 @@ type DataServices struct {
 	Schedule  *schedule.Service
 	Table     *sqltables.Service
 	Git       *gitstore.Service
+	S3        *s3store.Service
 }
 
 func (s *Server) AttachDataServices(ds DataServices) {
@@ -46,7 +48,7 @@ func (s *Server) buildDataObjectTools(ctx context.Context, p models.Principal, a
 	kinds := []models.ObjectKind{
 		models.ObjectKindVariable, models.ObjectKindCounter, models.ObjectKindTable,
 		models.ObjectKindQueue, models.ObjectKindBus, models.ObjectKindSecureBus, models.ObjectKindSchedule,
-		models.ObjectKindLog, models.ObjectKindGit,
+		models.ObjectKindLog, models.ObjectKindGit, models.ObjectKindS3,
 	}
 	for _, kind := range kinds {
 		objs, _, err := s.access.AvailableObjects(ctx, p, accessCtx.AccessToken, accessCtx.AllowedObjects, kind)
@@ -157,6 +159,14 @@ func (s *Server) buildDataObjectTools(ctx context.Context, p models.Principal, a
 				required = append(required, "sql")
 			case models.ObjectKindGit:
 				props["args"] = map[string]any{"type": "object"}
+			case models.ObjectKindS3:
+				props["key"] = map[string]any{"type": "string"}
+				props["prefix"] = map[string]any{"type": "string"}
+				props["bodyBase64"] = map[string]any{"type": "string"}
+				props["contentType"] = map[string]any{"type": "string"}
+				if method == "put" || method == "get" || method == "stat" || method == "delete" {
+					required = append(required, "key")
+				}
 			}
 			out = append(out, mcpdesc.Tool(name, fmt.Sprintf("%s.%s on a %s object", kind, method, kind), map[string]any{
 				"type":       "object",
@@ -301,6 +311,12 @@ func (s *Server) handleDataObjectTool(ctx context.Context, p models.Principal, a
 			args = params
 		}
 		return s.data.Git.Exec(ctx, scope, method, args)
+	case models.ObjectKindS3:
+		if s.data.S3 == nil {
+			_ = scope.Rollback(ctx)
+			return nil, fmt.Errorf("s3 store not configured")
+		}
+		return s.data.S3.Exec(ctx, scope, method, params)
 	}
 	_ = scope.Rollback(ctx)
 	return nil, policy.ErrUnknownMethod
@@ -359,7 +375,7 @@ func splitKindMethod(toolName string) (models.ObjectKind, string, bool) {
 	for _, kind := range []models.ObjectKind{
 		models.ObjectKindVariable, models.ObjectKindCounter, models.ObjectKindTable,
 		models.ObjectKindQueue, models.ObjectKindBus, models.ObjectKindSecureBus, models.ObjectKindSchedule,
-		models.ObjectKindLog, models.ObjectKindGit,
+		models.ObjectKindLog, models.ObjectKindGit, models.ObjectKindS3,
 	} {
 		prefix := string(kind) + "_"
 		if len(toolName) > len(prefix) && toolName[:len(prefix)] == prefix {

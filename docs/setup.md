@@ -40,7 +40,15 @@ Key sections:
 - `agent`: built-in chat agent provider/model, system prompt, context limits, allowed knowledge tools, and conversation TTL
 - `web.user_ui.enabled`: enables the user-facing `/app` interface independently from the admin UI
 
-Typed data objects (variable, counter, table, queue, bus, securebus, schedule, log, git, storage) are managed in Admin → Data objects. See `docs/api.md` and `docs/securebus-envelope.md`.
+Typed data objects (variable, counter, table, queue, bus, securebus, schedule, log, git, s3, storage) are managed in Admin → Data objects. See `docs/api.md` and `docs/securebus-envelope.md`.
+
+### S3 virtual buckets
+
+1. Create a data object with kind `s3` (Admin → Data objects). The slug is the S3 bucket name clients use.
+2. Issue SigV4 keys via Admin S3 panel or `POST /api/s3-credentials` (requires `S3_API_CREDENTIALS_KEY` or `MCP_PROXY_SECRETS_KEY`).
+3. Point aws cli / SDK at `{server.public_base_url}/s3` with path-style addressing and `s3.api_region`.
+
+Physical keys go to the shared MinIO/S3 bucket under `{server.name}/{slug}/…` (tenant `s3.key_prefix` still applies).
 
 ### Securebus agent sidecar
 

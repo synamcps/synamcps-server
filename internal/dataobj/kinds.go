@@ -28,6 +28,8 @@ func Methods(kind models.ObjectKind) []string {
 			"init", "clone", "add", "commit", "status", "log", "diff",
 			"branch", "checkout", "fetch", "pull", "push", "tag", "show", "remote",
 		}
+	case models.ObjectKindS3:
+		return []string{"list", "stat", "put", "get", "delete"}
 	default:
 		return nil
 	}
@@ -45,7 +47,7 @@ func HasMethod(kind models.ObjectKind, method string) bool {
 func IsMutating(method string) bool {
 	switch method {
 	case "get", "search", "peek", "size", "list", "tail", "status", "log", "diff", "show",
-		"consume", "subscribe", "policy", "verify", "keys":
+		"consume", "subscribe", "policy", "verify", "keys", "stat":
 		return false
 	default:
 		return true

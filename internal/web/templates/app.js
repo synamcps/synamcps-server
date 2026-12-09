@@ -136,6 +136,54 @@ async function loadObjectDetails(){
   const panel=document.getElementById('securebusPanel');
   if(panel){panel.style.display=(obj&&obj.kind==='securebus')?'block':'none';}
   if(obj&&obj.kind==='securebus'){loadSecurebusPolicy();}
+  const s3panel=document.getElementById('s3Panel');
+  if(s3panel){
+    s3panel.style.display=(obj&&obj.kind==='s3')?'block':'none';
+    if(obj&&obj.kind==='s3'){
+      const base=location.origin+'/s3';
+      const ep=document.getElementById('s3EndpointHint');
+      if(ep){ep.textContent=base;}
+      loadS3Credentials();
+      listS3Objects();
+    }
+  }
+}
+async function createS3Credential(){
+  const cred=await api('/api/s3-credentials',{method:'POST',body:JSON.stringify({name:'admin-ui'})});
+  s3CredsOut.textContent='SAVE secretAccessKey NOW (shown once):\n'+JSON.stringify(cred,null,2);
+  loadS3Credentials();
+}
+async function loadS3Credentials(){
+  const list=await api('/api/s3-credentials');
+  s3CredsOut.textContent=JSON.stringify(list,null,2);
+}
+async function listS3Objects(){
+  const id=(currentObjectId.value||'').trim();
+  if(!id){return;}
+  const prefix=(s3ListPrefix&&s3ListPrefix.value)||'';
+  const res=await api('/api/s3/'+encodeURIComponent(id)+'/list',{method:'POST',body:JSON.stringify({prefix})});
+  s3ListOut.textContent=JSON.stringify(res,null,2);
+}
+async function uploadS3Object(){
+  const id=(currentObjectId.value||'').trim();
+  const key=(s3UploadKey.value||'').trim();
+  const f=s3UploadFile.files&&s3UploadFile.files[0];
+  if(!id||!key||!f){alert('object, key and file required');return;}
+  const buf=await f.arrayBuffer();
+  const bytes=new Uint8Array(buf);
+  let binary=''; for(let i=0;i<bytes.length;i++){binary+=String.fromCharCode(bytes[i]);}
+  const bodyBase64=btoa(binary);
+  const res=await api('/api/s3/'+encodeURIComponent(id)+'/put',{method:'POST',body:JSON.stringify({key,bodyBase64,contentType:f.type||'application/octet-stream'})});
+  s3ActionOut.textContent=JSON.stringify(res,null,2);
+  listS3Objects();
+}
+async function deleteS3Object(){
+  const id=(currentObjectId.value||'').trim();
+  const key=(s3DeleteKey.value||'').trim();
+  if(!id||!key){return;}
+  const res=await api('/api/s3/'+encodeURIComponent(id)+'/delete',{method:'POST',body:JSON.stringify({key})});
+  s3ActionOut.textContent=JSON.stringify(res,null,2);
+  listS3Objects();
 }
 async function saveObjectConfig(){
   const id=(currentObjectId.value||'').trim();

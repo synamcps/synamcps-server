@@ -21,4 +21,7 @@ func TestMethodsClosedPerKind(t *testing.T) {
 	if !ValidKind("git") || !ValidKind("securebus") || ValidKind("unknown") {
 		t.Fatal("kind validation")
 	}
+	if !HasMethod("s3", "list") || !HasMethod("s3", "put") || IsMutating("stat") || !IsMutating("delete") {
+		t.Fatal("s3 method set")
+	}
 }

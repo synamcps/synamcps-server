@@ -19,6 +19,7 @@ import (
 	"github.com/synamcps/synamcps-server/internal/models"
 	"github.com/synamcps/synamcps-server/internal/policy"
 	"github.com/synamcps/synamcps-server/internal/queue"
+	"github.com/synamcps/synamcps-server/internal/s3store"
 	"github.com/synamcps/synamcps-server/internal/schedule"
 	"github.com/synamcps/synamcps-server/internal/securebus"
 	"github.com/synamcps/synamcps-server/internal/sqltables"
@@ -37,6 +38,7 @@ type DataObjectHandler struct {
 	Schedule  *schedule.Service
 	Table     *sqltables.Service
 	Git       *gitstore.Service
+	S3        *s3store.Service
 }
 
 func (h *DataObjectHandler) Register(mux *http.ServeMux, auth func(http.Handler) http.Handler) {
@@ -51,7 +53,7 @@ func (h *DataObjectHandler) Register(mux *http.ServeMux, auth func(http.Handler)
 	mux.Handle("PUT /api/objects/{id}/policy", auth(http.HandlerFunc(h.putObjectPolicy)))
 	mux.Handle("GET /api/schedule/{id}/wait", auth(http.HandlerFunc(h.scheduleWait)))
 
-	for _, kind := range []string{"variable", "counter", "table", "queue", "bus", "securebus", "schedule", "log", "git", "storage"} {
+	for _, kind := range []string{"variable", "counter", "table", "queue", "bus", "securebus", "schedule", "log", "git", "s3", "storage"} {
 		mux.Handle("POST /api/"+kind+"/{id}/{method}", auth(http.HandlerFunc(h.invoke)))
 		mux.Handle("GET /api/"+kind+"/{id}/{method}", auth(http.HandlerFunc(h.invoke)))
 	}
@@ -509,6 +511,12 @@ func (h *DataObjectHandler) dispatch(ctx context.Context, p models.Principal, ac
 		return h.Table.Query(ctx, scope, sqlText)
 	case models.ObjectKindGit:
 		return h.Git.Exec(ctx, scope, method, params)
+	case models.ObjectKindS3:
+		if h.S3 == nil {
+			_ = scope.Rollback(ctx)
+			return nil, errors.New("s3 store not configured")
+		}
+		return h.S3.Exec(ctx, scope, method, params)
 	case models.ObjectKindStorage:
 		_ = scope.Commit(ctx)
 		return map[string]any{"hint": "use /api/knowledge for storage RAG methods"}, nil
